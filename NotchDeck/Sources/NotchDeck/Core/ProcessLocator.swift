@@ -10,7 +10,7 @@ enum ProcessLocator {
         var ttyDevice: String { "/dev/" + tty }
     }
 
-    static func find(projectDir: String) -> AgentProcess? {
+    static func find(projectDir: String, hint: String) -> AgentProcess? {
         guard let psOut = Shell.run("/bin/ps", ["-axo", "pid=,tty=,command="]) else { return nil }
 
         for line in psOut.split(separator: "\n") {
@@ -22,7 +22,7 @@ enum ProcessLocator {
             let command = String(parts[2])
 
             guard tty.hasPrefix("ttys"),
-                  command.contains("claude"),
+                  command.localizedCaseInsensitiveContains(hint),
                   !command.contains("grep") else { continue }
 
             if cwd(ofPid: pid) == projectDir {

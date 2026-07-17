@@ -10,9 +10,13 @@ Hover it to expand a card listing every session with one-click actions.
 
 ## Features
 
-- **Live session monitoring** — detects running Claude Code sessions by
-  watching `~/.claude/projects/**/*.jsonl` transcripts. No config, fully local,
-  no cloud, no telemetry.
+- **Live session monitoring** for three agents, all via your existing
+  subscriptions (the CLIs you're already signed into — no API keys, no extra
+  cost, fully local, no cloud, no telemetry):
+  - **Claude Code** (Claude Pro/Max) — watches `~/.claude/projects/**/*.jsonl`
+  - **Codex CLI** (ChatGPT Plus/Pro) — watches `~/.codex/sessions/**/rollout-*.jsonl`
+  - **Gemini CLI** (Google account) — detects running `gemini` processes and
+    reads activity from `~/.gemini/tmp/<project-hash>/`
 - **State at a glance** — each session shows one of four states:
   - 🟢 **Working** — the agent is actively streaming
   - 🟠 **Needs approval** — a tool call is pending your permission
@@ -60,24 +64,30 @@ If you run agents inside tmux, approve/deny works with no special permissions.
 
 ## How state detection works
 
-NotchDeck tails the last ~256 KB of each active transcript:
+For Claude Code and Codex, NotchDeck tails the last ~256 KB of each active
+transcript:
 
 - file written in the last few seconds → **Working**
-- a `tool_use` block with no matching `tool_result` → **Needs approval**
-- last entry is an assistant text message → **Your turn**
+- a tool/function call with no matching result, or an explicit approval
+  request event (Codex) → **Needs approval**
+- last entry is an assistant message or turn-complete event → **Your turn**
 - sessions untouched for 15+ minutes disappear from the panel
 
-To respond to a prompt, it finds the `claude` process whose working directory
-matches the session, resolves its TTY via `ps`/`lsof`, and delivers the
+Gemini CLI keeps no continuous transcript, so it's detected by its running
+process; recent writes to its per-project temp dir read as **Working**,
+otherwise **Your turn** (approval prompts can't be distinguished).
+
+To respond to a prompt, NotchDeck finds the agent's process by matching its
+working directory, resolves its TTY via `ps`/`lsof`, and delivers the
 keystroke via tmux or the focused terminal.
 
 ## Extending to other agents
 
-`SessionMonitor.scanClaudeCode()` is the only Claude-specific code path. Add a
-sibling `scanX()` that yields `AgentSession` values (e.g. from
-`~/.codex/sessions`) and append its results in `scan()`.
+Each agent is one `AgentProvider` (see `Core/AgentProvider.swift`). Implement
+`scan() -> [AgentSession]` and add it to the provider list in
+`SessionMonitor`.
 
-## Known limitations (v0.1)
+## Known limitations (v0.2)
 
 - Approve always chooses the *default highlighted* option (Enter); numbered
   option selection isn't implemented yet.
@@ -85,3 +95,5 @@ sibling `scanX()` that yields `AgentSession` values (e.g. from
   app-level activation only.
 - State inference is heuristic — a long-running tool with no output can
   briefly read as "Needs approval".
+- Gemini CLI shows no model/context info and only working / your-turn states.
+- Codex context shows cumulative session tokens, not the live context window.

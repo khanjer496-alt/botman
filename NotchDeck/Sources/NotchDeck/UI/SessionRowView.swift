@@ -75,14 +75,16 @@ struct SessionRowView: View {
 
     private func respond(_ response: KeystrokeSender.Response) {
         DispatchQueue.global(qos: .userInitiated).async {
-            guard let process = ProcessLocator.find(projectDir: session.projectDir) else { return }
+            guard let process = ProcessLocator.find(projectDir: session.projectDir,
+                                                    hint: session.processHint) else { return }
             KeystrokeSender.send(response, toTTY: process.ttyDevice)
         }
     }
 
     private func jump() {
         DispatchQueue.global(qos: .userInitiated).async {
-            if let process = ProcessLocator.find(projectDir: session.projectDir) {
+            if let process = ProcessLocator.find(projectDir: session.projectDir,
+                                                 hint: session.processHint) {
                 TerminalJumper.jump(toTTY: process.ttyDevice)
             }
         }

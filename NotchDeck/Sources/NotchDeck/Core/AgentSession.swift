@@ -20,7 +20,8 @@ struct AgentSession: Identifiable, Equatable {
     let id: String            // session id (transcript file name)
     let transcriptPath: String
     let projectDir: String    // cwd of the agent
-    let agentName: String     // "Claude Code", etc.
+    let agentName: String     // "Claude Code", "Codex", "Gemini CLI"
+    let processHint: String   // substring that identifies the CLI process ("claude", "codex", "gemini")
     var state: SessionState
     var model: String?
     var contextTokens: Int?   // approximate current context size
