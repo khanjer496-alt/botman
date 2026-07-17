@@ -1,22 +1,31 @@
 import SwiftUI
 
-/// Collapsed: a slim pill under the notch with status counts.
-/// Expanded (on hover): a card listing every live session with actions.
+/// Collapsed: a notch-shaped sliver flush with the top screen edge, showing
+/// state counts. Expanded (on hover): the notch grows into a session deck.
 struct NotchBarView: View {
     @ObservedObject var monitor: SessionMonitor
+    /// Height of the physical notch; content stays out of that region.
+    let topInset: CGFloat
     let onExpandChange: (Bool) -> Void
 
     @State private var expanded = false
 
     var body: some View {
         VStack(spacing: 0) {
-            pill
-            if expanded {
-                sessionList
+            Group {
+                if expanded { deck } else { sliver }
             }
+            .background(
+                NotchShape(radius: expanded ? 18 : 12).fill(Theme.bezel)
+            )
+            .overlay(
+                NotchShape(radius: expanded ? 18 : 12)
+                    .stroke(Theme.bezelEdge, lineWidth: 0.5)
+            )
+            .clipShape(NotchShape(radius: expanded ? 18 : 12))
             Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
+        .animation(.easeOut(duration: 0.22), value: expanded)
         .onHover { hovering in
             guard hovering != expanded else { return }
             expanded = hovering
@@ -24,76 +33,104 @@ struct NotchBarView: View {
         }
     }
 
-    // MARK: - Collapsed pill
+    // MARK: - Collapsed sliver
 
-    private var pill: some View {
-        HStack(spacing: 10) {
-            countBadge(color: .orange, count: count(.waiting), symbol: "hand.raised.fill")
-            countBadge(color: .green, count: count(.working), symbol: "gearshape.2.fill")
-            countBadge(color: .blue, count: count(.yourTurn), symbol: "bubble.left.fill")
-            if monitor.sessions.isEmpty {
-                Text("no agents")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
+    private var sliver: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: topInset)
+            HStack(spacing: 14) {
+                if monitor.sessions.isEmpty {
+                    Text("no agents")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(Theme.textFaint)
+                } else {
+                    cluster(.waiting)
+                    cluster(.working)
+                    cluster(.yourTurn)
+                }
             }
+            .padding(.horizontal, 18)
+            .frame(height: 26)
         }
-        .padding(.horizontal, 14)
-        .frame(height: 26)
-        .background(
-            Capsule().fill(Color.black.opacity(0.92))
-        )
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
-        .padding(.top, 2)
-    }
-
-    private func count(_ state: SessionState) -> Int {
-        monitor.sessions.filter { $0.state == state }.count
+        .frame(height: max(34, topInset + 26))
+        .frame(minWidth: 150)
     }
 
     @ViewBuilder
-    private func countBadge(color: Color, count: Int, symbol: String) -> some View {
-        if count > 0 {
-            HStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.system(size: 9))
-                    .foregroundStyle(color)
-                Text("\(count)")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.white)
+    private func cluster(_ state: SessionState) -> some View {
+        let n = monitor.sessions.filter { $0.state == state }.count
+        if n > 0 {
+            HStack(spacing: 5) {
+                StateDot(color: Theme.color(for: state), pulsing: state == .working)
+                Text("\(n)")
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(Theme.textPrimary)
             }
         }
     }
 
-    // MARK: - Expanded card
+    // MARK: - Expanded deck
 
-    private var sessionList: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private var deck: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding(.horizontal, 16)
+                .padding(.top, topInset + 12)
+                .padding(.bottom, 9)
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+
             if monitor.sessions.isEmpty {
-                Text("No active agent sessions")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 20)
+                emptyState
             } else {
-                ScrollView {
-                    VStack(spacing: 6) {
-                        ForEach(monitor.sessions) { session in
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(monitor.sessions.enumerated()), id: \.element.id) { index, session in
+                            if index > 0 {
+                                Rectangle().fill(Theme.hairline)
+                                    .frame(height: 1)
+                                    .padding(.leading, 16)
+                            }
                             SessionRowView(session: session)
                         }
                     }
                 }
+                .frame(maxHeight: 300)
             }
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.black.opacity(0.92))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.12))
-        )
-        .padding(.top, 6)
-        .padding(.horizontal, 8)
+        .padding(.bottom, 10)
+        .frame(width: 400)
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Agents")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+            Spacer()
+            Text(summary)
+                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(Theme.textSecondary)
+        }
+    }
+
+    private var summary: String {
+        let waiting = monitor.sessions.filter { $0.state == .waiting }.count
+        if waiting > 0 { return "\(waiting) need\(waiting == 1 ? "s" : "") you" }
+        let working = monitor.sessions.filter { $0.state == .working }.count
+        if working > 0 { return "\(working) working" }
+        return "\(monitor.sessions.count) live"
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 5) {
+            Text("No live sessions")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+            Text("Start Claude Code in any terminal and it appears here.")
+                .font(.system(size: 10.5))
+                .foregroundStyle(Theme.textFaint)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 26)
     }
 }

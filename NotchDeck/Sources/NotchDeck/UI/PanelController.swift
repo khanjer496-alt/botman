@@ -3,8 +3,17 @@ import SwiftUI
 
 /// Owns the borderless, non-activating panel pinned under the notch.
 final class PanelController {
-    static let collapsedSize = NSSize(width: 230, height: 30)
-    static let expandedSize = NSSize(width: 380, height: 320)
+    /// Height of the physical notch (0 on Macs without one).
+    private static var notchInset: CGFloat {
+        NSScreen.main?.safeAreaInsets.top ?? 0
+    }
+
+    static var collapsedSize: NSSize {
+        NSSize(width: 300, height: max(34, notchInset + 26))
+    }
+    static var expandedSize: NSSize {
+        NSSize(width: 400, height: 380 + notchInset)
+    }
 
     private let panel: NSPanel
     private let monitor: SessionMonitor
@@ -26,7 +35,7 @@ final class PanelController {
         panel.isMovableByWindowBackground = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
-        let root = NotchBarView(monitor: monitor) { [weak self] expanded in
+        let root = NotchBarView(monitor: monitor, topInset: Self.notchInset) { [weak self] expanded in
             self?.setExpanded(expanded)
         }
         let hosting = NSHostingView(rootView: root)
@@ -45,8 +54,9 @@ final class PanelController {
     }
 
     func setExpanded(_ expanded: Bool) {
+        // Frame changes are instant; SwiftUI eases the content itself.
         let size = expanded ? Self.expandedSize : Self.collapsedSize
-        position(size: size, animate: true)
+        position(size: size)
     }
 
     /// Center horizontally at the very top of the main screen (under the notch).

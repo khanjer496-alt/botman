@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotchDeck design preview</title>
+<style>
+  :root {
+    --bezel: #0d0d12;
+    --bezel-edge: rgba(74, 74, 92, .35);
+    --hairline: rgba(194, 199, 230, .10);
+    --row-hover: rgba(194, 199, 230, .07);
+    --text-1: #edeff5;
+    --text-2: #8f93a3;
+    --text-3: #666a78;
+    --working: #4acf80;
+    --waiting: #ffb03b;
+    --yourturn: #63a3ff;
+    --page: #131318;
+  }
+  * { margin: 0; box-sizing: border-box; }
+  body {
+    background: var(--page);
+    color: var(--text-1);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    padding: 48px 24px 72px;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 21px; font-weight: 650; letter-spacing: -.01em; }
+  .sub { color: var(--text-2); margin: 6px 0 40px; max-width: 62ch; }
+  .scene-label {
+    font-size: 11px; font-weight: 600; letter-spacing: .09em;
+    text-transform: uppercase; color: var(--text-3); margin: 44px 0 12px;
+  }
+  .scene-note { color: var(--text-2); font-size: 12.5px; margin-top: 12px; max-width: 68ch; }
+  .scene-note b { color: var(--text-1); font-weight: 600; }
+
+  /* ---- MacBook screen-top strip ---- */
+  .screen {
+    position: relative; overflow: hidden;
+    border-radius: 14px 14px 4px 4px;
+    border: 1px solid rgba(194,199,230,.08);
+    background:
+      radial-gradient(120% 160% at 18% -20%, #3c3550 0%, transparent 55%),
+      radial-gradient(110% 150% at 85% -10%, #23404b 0%, transparent 60%),
+      linear-gradient(175deg, #1d1c28 0%, #15151d 70%);
+  }
+  .menubar {
+    display: flex; align-items: center; gap: 18px;
+    height: 30px; padding: 0 16px;
+    font-size: 11.5px; color: rgba(237,239,245,.75);
+    background: rgba(16,16,22,.42); backdrop-filter: blur(6px);
+  }
+  .menubar .apple { font-size: 13px; }
+  .menubar .right { margin-left: auto; display: flex; gap: 14px; color: rgba(237,239,245,.6); }
+
+  .panel-zone { position: absolute; inset: 0 0 auto 0; display: flex; justify-content: center; }
+
+  /* Physical notch, drawn above the panel */
+  .notch {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 190px; height: 30px; background: #000;
+    border-radius: 0 0 10px 10px; z-index: 3;
+  }
+
+  /* ---- NotchDeck panel ---- */
+  .deckpanel {
+    position: relative; z-index: 2;
+    background: var(--bezel);
+    border: .5px solid var(--bezel-edge); border-top: none;
+  }
+  .deckpanel.sliver {
+    width: 300px; height: 58px; border-radius: 0 0 12px 12px;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .counts { display: flex; gap: 16px; align-items: center; height: 26px; padding-bottom: 3px; }
+  .count { display: flex; gap: 5px; align-items: center; font-size: 11.5px; font-weight: 600; }
+
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .dot.working  { background: var(--working); box-shadow: 0 0 5px rgba(74,207,128,.8); animation: pulse 1.8s ease-in-out infinite; }
+  .dot.waiting  { background: var(--waiting); box-shadow: 0 0 4px rgba(255,176,59,.6); }
+  .dot.yourturn { background: var(--yourturn); box-shadow: 0 0 4px rgba(99,163,255,.5); }
+  @keyframes pulse { 50% { opacity: .5; box-shadow: 0 0 2px rgba(74,207,128,.3); } }
+
+  .deckpanel.deck { width: 400px; border-radius: 0 0 18px 18px; padding-bottom: 10px; }
+  .deck-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 42px 16px 9px;   /* 30px notch + 12px */
+    border-bottom: 1px solid var(--hairline);
+  }
+  .deck-header .title { font-size: 12px; font-weight: 600; }
+  .deck-header .summary { font-size: 10.5px; color: var(--text-2); }
+
+  .row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 16px;
+  }
+  .row + .row { border-top: 1px solid var(--hairline); }
+  .row.hovered { background: var(--row-hover); }
+  .row .info { min-width: 0; }
+  .row .name { font-size: 13px; font-weight: 600; }
+  .row .meta { font-size: 10.5px; font-weight: 500; color: var(--text-2); margin-top: 2px; }
+  .row .meta .state-working { color: var(--working); }
+  .row .meta .state-waiting { color: var(--waiting); }
+  .row .meta .state-yourturn { color: var(--yourturn); }
+  .row .spacer { flex: 1; }
+  .row .time { font-size: 10.5px; color: var(--text-3); }
+
+  .btn {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--row-hover); border: 1px solid var(--hairline);
+    font-size: 11px; cursor: default;
+  }
+  .btn.approve { color: var(--working); }
+  .btn.deny { color: var(--text-2); }
+  .btn.jump { color: var(--text-1); }
+  .actions { display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NotchDeck</h1>
+  <p class="sub">The panel poses as an extension of the MacBook's notch: near-black bezel tint,
+  hairline edges, and session-state color as the only accent. Hover grows the sliver into the deck.</p>
+
+  <div class="scene-label">Collapsed · always visible</div>
+  <div class="screen" style="height: 150px;">
+    <div class="menubar">
+      <span class="apple"></span><span><b>Ghostty</b></span><span>File</span><span>Edit</span><span>View</span>
+      <span class="right"><span>◐</span><span>⌥</span><span class="mono">14:32</span></span>
+    </div>
+    <div class="panel-zone">
+      <div class="deckpanel sliver">
+        <div class="counts mono">
+          <span class="count"><span class="dot waiting"></span>1</span>
+          <span class="count"><span class="dot working"></span>2</span>
+          <span class="count"><span class="dot yourturn"></span>1</span>
+        </div>
+      </div>
+    </div>
+    <div class="notch"></div>
+  </div>
+  <p class="scene-note">A 26&nbsp;px lip under the physical notch. Reading left to right:
+  <b>1 needs approval</b>, <b>2 working</b> (pulsing), <b>1 waiting on you</b>. Empty state shows a dim “no agents”.</p>
+
+  <div class="scene-label">Expanded · on hover</div>
+  <div class="screen" style="height: 330px;">
+    <div class="menubar">
+      <span class="apple"></span><span><b>Ghostty</b></span><span>File</span><span>Edit</span><span>View</span>
+      <span class="right"><span>◐</span><span>⌥</span><span class="mono">14:32</span></span>
+    </div>
+    <div class="panel-zone">
+      <div class="deckpanel deck">
+        <div class="deck-header">
+          <span class="title">Agents</span>
+          <span class="summary mono">1 needs you</span>
+        </div>
+
+        <div class="row">
+          <span class="dot waiting"></span>
+          <div class="info">
+            <div class="name">botman</div>
+            <div class="meta mono"><span class="state-waiting">Needs approval</span> · Claude Code · 84k ctx</div>
+          </div>
+          <div class="spacer"></div>
+          <div class="actions">
+            <span class="btn approve">✓</span>
+            <span class="btn deny">✕</span>
+          </div>
+        </div>
+
+        <div class="row hovered">
+          <span class="dot working"></span>
+          <div class="info">
+            <div class="name">api-server</div>
+            <div class="meta mono"><span class="state-working">Working</span> · Claude Code · 61k ctx</div>
+          </div>
+          <div class="spacer"></div>
+          <div class="actions"><span class="btn jump">↗</span></div>
+        </div>
+
+        <div class="row">
+          <span class="dot working"></span>
+          <div class="info">
+            <div class="name">scraper</div>
+            <div class="meta mono"><span class="state-working">Working</span> · Claude Code · 12k ctx</div>
+          </div>
+          <div class="spacer"></div>
+          <span class="time mono">40s</span>
+        </div>
+
+        <div class="row">
+          <span class="dot yourturn"></span>
+          <div class="info">
+            <div class="name">docs-site</div>
+            <div class="meta mono"><span class="state-yourturn">Your turn</span> · Claude Code · 129k ctx</div>
+          </div>
+          <div class="spacer"></div>
+          <span class="time mono">12m</span>
+        </div>
+      </div>
+    </div>
+    <div class="notch"></div>
+  </div>
+  <p class="scene-note">Rows are hairline-separated, sorted by urgency. A pending prompt keeps
+  <b>✓ approve</b> / <b>✕ deny</b> visible; hovering any row reveals <b>↗ jump to terminal</b>.
+  Chime plays when a working session flips to amber or blue.</p>
+</div>
+</body>
+</html>
